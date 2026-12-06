@@ -2662,10 +2662,10 @@ plot_lists <- function( vars, Pdata, mdata, Mdata, cdata = NULL, Cdata = NULL,
   }
 
   # produce plot data
-  plt <- min <- max <- CIlo <- CIhi <- list( )
+  plt <- rel <- min <- max <- CIlo <- CIhi <- list( )
   k <- 1
   for( p in 1 : nPlot ) {
-    plt[[ p ]] <- min[[ p ]] <- max[[ p ]] <- CIlo[[ p ]] <- CIhi[[ p ]] <- list( )
+    plt[[ p ]] <- rel[[ p ]] <- min[[ p ]] <- max[[ p ]] <- CIlo[[ p ]] <- CIhi[[ p ]] <- list( )
     for( j in 1 : nVar ) {
       if( p == 1 && nPlot > nExp ) {
         if( vars[ j ] %in% colnames( DCdata ) )
@@ -2673,6 +2673,7 @@ plot_lists <- function( vars, Pdata, mdata, Mdata, cdata = NULL, Cdata = NULL,
         else
           plt[[ p ]][[ j ]] <- NA
 
+        rel[[ p ]][[ j ]] <- NA
         min[[ p ]][[ j ]] <- NA
         max[[ p ]][[ j ]] <- NA
         CIlo[[ p ]][[ j ]] <- NA
@@ -2681,6 +2682,9 @@ plot_lists <- function( vars, Pdata, mdata, Mdata, cdata = NULL, Cdata = NULL,
         plt[[ p ]][[ j ]] <- Pdata[[ k ]][ TmaskPlot, vars[ j ] ]
         min[[ p ]][[ j ]] <- mdata[[ k ]][ TmaskPlot, vars[ j ] ]
         max[[ p ]][[ j ]] <- Mdata[[ k ]][ TmaskPlot, vars[ j ] ]
+        rel[[ p ]][[ j ]] <- Pdata[[ k ]][ TmaskPlot, vars[ j ] ] /
+                             Pdata[[ 1 ]][ TmaskPlot, vars[ j ] ]
+        rel[[ p ]][[ j ]][ ! is.finite( rel[[ p ]][[ j ]] ) ] <- NA
 
         if( ! is.null( cdata ) )
           CIlo[[ p ]][[ j ]] <- cdata[[ k ]][ TmaskPlot, vars[ j ] ]
@@ -2730,9 +2734,9 @@ plot_lists <- function( vars, Pdata, mdata, Mdata, cdata = NULL, Cdata = NULL,
   }
 
   # find y and x limits
-  yMax <- xMax <- -Inf
-  yMin <- xMin <- Inf
-  xM <- xm <- yM <- ym <- array( dim = c( nPlot, nVar ) )
+  yMax <- yRelMax <- xMax <- -Inf
+  yMin <- yRelMin <- xMin <- Inf
+  xM <- xm <- yM <- ym <- yrM <- yrm <- array( dim = c( nPlot, nVar ) )
 
   for( p in 1 : nPlot )
     for( j in 1 : length( plt[[ p ]] ) ) {
@@ -2754,70 +2758,115 @@ plot_lists <- function( vars, Pdata, mdata, Mdata, cdata = NULL, Cdata = NULL,
       yMin = min( yMin, ym[ p, j ] )
       xMax = max( xMax, xM[ p, j ] )
       xMin = min( xMin, xm[ p, j ] )
+      
+      if( ! all( is.na( rel[[ p ]][[ j ]] ) ) ) {
+        suppressWarnings( yrM[ p, j ] <- max( rel[[ p ]][[ j ]], na.rm = TRUE ) )
+        suppressWarnings( yrm[ p, j ] <- min( rel[[ p ]][[ j ]], na.rm = TRUE ) )
+        yRelMax = max( yRelMax, yrM[ p, j ] )
+        yRelMin = min( yRelMin, yrm[ p, j ] )
+      }
     }
 
   # adjust margins for legends
   ylim <- findYlim( yMin, yMax )
+  yrlim <- findYlim( yRelMin, yRelMax )
 
   if( ! is.finite( xMin ) || ! is.finite( xMax ) ||
       ! is.finite( ylim[ 1 ] ) || ! is.finite( ylim[ 2 ] ) )
     stop( paste( "Invalid series data (", var, ")" ) )
 
-  # plot base frame
-  if( mCnt )
-    title <- paste( tit, "( all countries )" )
+  if( nPlot == 1 && ! mCnt )
+    dt.n <- 0
   else
-    title <- paste( tit, "( all experiments )" )
+    if( all( ! is.finite( rel[[ 1 ]][[ 1 ]][ xMin : xMax ] ) ) ||
+      ! is.finite( yrlim[ 1 ] ) || ! is.finite( yrlim[ 2 ] ) )
+      dt.n <- 1
+    else
+      dt.n <- 2
 
   if( transMk > 0 )
     sub <- paste( "vertical dotted line: regime change /", subtit )
   else
     sub <- subtit
-
-  plot( x = c( xMin : xMax ), y = plt[[ 1 ]][[ 1 ]][ xMin : xMax ], type = "l",
-        main = title, sub = paste( "(", sub, ")" ), xlab = xlab, ylab = ylab,
-        col = colors[ 1 ], lty = lTypes[ 1 ], ylim = ylim )
-
-  if( nPlot > 1 )
-    for( p in 2 : nPlot )
-      lines( x = c( xm[ p, 1 ] : xM[ p, 1 ] ),
-             y = plt[[ p ]][[ 1 ]][ xm[ p, 1 ] : xM[ p, 1 ] ],
-             col = colors[ p ], lty = lTypes[ p ] )
-
-  if( nVar > 1 )
-    for( p in 1 : nPlot )
-      for( j in 2 : nVar )
-        if( is.finite( xm[ p, j ] ) && is.finite( xM[ p, j ] ) ) {
-          if( lTypes[ 1 ] == lTypes[ length( lTypes ) ] )
-            lines( x = c( xm[ p, j ] : xM[ p, j ] ),
-                   y = plt[[ p ]][[ j ]][ xm[ p, j ] : xM[ p, j ] ],
-                   col = colors[ p ], lty = j )
-          else
-            lines( x = c( xm[ p, j ] : xM[ p, j ] ),
-                   y = plt[[ p ]][[ j ]][ xm[ p, j ] : xM[ p, j ] ],
-                   col = colors[ p ], lty = lTypes[ p ], lwd = j )
-        }
-
-  # plot regime transition mark
-  if( transMk > 0 )
-    lines( x = c( transMk, transMk ), y = ylim, lty = 3, col = "black" )
-
-  legend( x = "topleft", legend = plotLegends, inset = 0.03, cex = 0.8,
-          lty = lTypes, lwd = 2, col = colors )
-  if( nVar > 1 )
-    if( lTypes[ 1 ] == lTypes[ length( lTypes ) ] )
-      legend( x = "topright", legend = leg2, inset = 0.03,
-              cex = 0.8, lty = 1 : 6, lwd = 2 )
+  
+  # plot base frames, if more than one country/experiment
+  if( dt.n > 0 ) {
+    if( mCnt )
+      tit2 <- "all countries"
     else
-      legend( x = "topright", legend = leg2, inset = 0.03,
-              cex = 0.8, lty = 1, lwd = 1 : nVar )
+      tit2 <- "all experiments"
+    
+    title <- paste( tit, "(", tit2, ")" )
+  
+    for( i in 1 : dt.n ) {
+      
+      if( i == 1 ) {
+        dt <- plt
+        dt.lim <- ylim
+        dt.lab <- ylab
+        dt.tit <- title
+        dt.leg <- plotLegends
+        dt.scl <- 1
+        dt.suf <- ""
+      } else {
+        dt <- rel
+        dt.lim <- yrlim
+        dt.lab <- paste( ylab, "(relative to reference)" )
+        dt.tit <- paste( tit, "(", tit2, "relative )" )
+        dt.leg <- plotLegends
+        dt.leg[ 1 ] <- paste( dt.leg[ 1 ], "(reference)" )
+        dt.scl <- 100
+        dt.suf <- "%"
+      }
+  
+      plot( x = c( xMin : xMax ), y = dt[[ 1 ]][[ 1 ]][ xMin : xMax ], type = "l",
+            main = dt.tit, sub = paste( "(", sub, ")" ), yaxt = "n", xlab = xlab, 
+            ylab = dt.lab, col = colors[ 1 ], lty = lTypes[ 1 ], ylim = dt.lim )
+      axis( 2, at = axTicks( 2 ), labels = paste0( axTicks( 2 ) * dt.scl, dt.suf ) )
+    
+      if( nPlot > 1 )
+        for( p in 2 : nPlot )
+          lines( x = c( xm[ p, 1 ] : xM[ p, 1 ] ),
+                 y = dt[[ p ]][[ 1 ]][ xm[ p, 1 ] : xM[ p, 1 ] ],
+                 col = colors[ p ], lty = lTypes[ p ] )
+    
+      if( nVar > 1 )
+        for( p in 1 : nPlot )
+          for( j in 2 : nVar )
+            if( is.finite( xm[ p, j ] ) && is.finite( xM[ p, j ] ) ) {
+              if( lTypes[ 1 ] == lTypes[ length( lTypes ) ] )
+                lines( x = c( xm[ p, j ] : xM[ p, j ] ),
+                       y = dt[[ p ]][[ j ]][ xm[ p, j ] : xM[ p, j ] ],
+                       col = colors[ p ], lty = j )
+              else
+                lines( x = c( xm[ p, j ] : xM[ p, j ] ),
+                       y = dt[[ p ]][[ j ]][ xm[ p, j ] : xM[ p, j ] ],
+                       col = colors[ p ], lty = lTypes[ p ], lwd = j )
+            }
+    
+      # plot regime transition mark
+      if( transMk > 0 )
+        lines( x = c( transMk, transMk ), y = dt.lim, lty = 3, col = "black" )
+    
+      legend( x = "topleft", legend = dt.leg, inset = 0.03, cex = 0.8,
+              lty = lTypes, lwd = 2, col = colors )
+      if( nVar > 1 )
+        if( lTypes[ 1 ] == lTypes[ length( lTypes ) ] )
+          legend( x = "topright", legend = leg2, inset = 0.03,
+                  cex = 0.8, lty = 1 : 6, lwd = 2 )
+        else
+          legend( x = "topright", legend = leg2, inset = 0.03,
+                  cex = 0.8, lty = 1, lwd = 1 : nVar )
+    }
+  }
+
+  # each experiment/country means/medians with confidence and max/min intervals
 
   if( trend == "" )
     tl <- ""
   else
     tl <- paste( trend, "trend in blue / " )
 
-  # each experiment/country means/medians with confidence and max/min intervals
   if( nPlot == nExp )
     first <- 1
   else
