@@ -2758,7 +2758,7 @@ plot_lists <- function( vars, Pdata, mdata, Mdata, cdata = NULL, Cdata = NULL,
       yMin = min( yMin, ym[ p, j ] )
       xMax = max( xMax, xM[ p, j ] )
       xMin = min( xMin, xm[ p, j ] )
-      
+
       if( ! all( is.na( rel[[ p ]][[ j ]] ) ) ) {
         suppressWarnings( yrM[ p, j ] <- max( rel[[ p ]][[ j ]], na.rm = TRUE ) )
         suppressWarnings( yrm[ p, j ] <- min( rel[[ p ]][[ j ]], na.rm = TRUE ) )
@@ -2788,26 +2788,24 @@ plot_lists <- function( vars, Pdata, mdata, Mdata, cdata = NULL, Cdata = NULL,
     sub <- paste( "vertical dotted line: regime change /", subtit )
   else
     sub <- subtit
-  
+
   # plot base frames, if more than one country/experiment
   if( dt.n > 0 ) {
     if( mCnt )
       tit2 <- "all countries"
     else
       tit2 <- "all experiments"
-    
+
     title <- paste( tit, "(", tit2, ")" )
-  
+
     for( i in 1 : dt.n ) {
-      
+
       if( i == 1 ) {
         dt <- plt
         dt.lim <- ylim
         dt.lab <- ylab
         dt.tit <- title
         dt.leg <- plotLegends
-        dt.scl <- 1
-        dt.suf <- ""
       } else {
         dt <- rel
         dt.lim <- yrlim
@@ -2815,21 +2813,24 @@ plot_lists <- function( vars, Pdata, mdata, Mdata, cdata = NULL, Cdata = NULL,
         dt.tit <- paste( tit, "(", tit2, "relative )" )
         dt.leg <- plotLegends
         dt.leg[ 1 ] <- paste( dt.leg[ 1 ], "(reference)" )
-        dt.scl <- 100
-        dt.suf <- "%"
       }
-  
+
       plot( x = c( xMin : xMax ), y = dt[[ 1 ]][[ 1 ]][ xMin : xMax ], type = "l",
-            main = dt.tit, sub = paste( "(", sub, ")" ), yaxt = "n", xlab = xlab, 
+            main = dt.tit, sub = paste( "(", sub, ")" ), yaxt = "n", xlab = xlab,
             ylab = dt.lab, col = colors[ 1 ], lty = lTypes[ 1 ], ylim = dt.lim )
-      axis( 2, at = axTicks( 2 ), labels = paste0( axTicks( 2 ) * dt.scl, dt.suf ) )
-    
+
+      if( i == 1 )
+        axis( 2, at = axTicks( 2 ), labels = axTicks( 2 ) )
+      else
+        axis( 2, at = axTicks( 2 ), labels = paste0( ( axTicks( 2 ) - 1 ) * 100,
+                                                     "%" ) )
+
       if( nPlot > 1 )
         for( p in 2 : nPlot )
           lines( x = c( xm[ p, 1 ] : xM[ p, 1 ] ),
                  y = dt[[ p ]][[ 1 ]][ xm[ p, 1 ] : xM[ p, 1 ] ],
                  col = colors[ p ], lty = lTypes[ p ] )
-    
+
       if( nVar > 1 )
         for( p in 1 : nPlot )
           for( j in 2 : nVar )
@@ -2843,11 +2844,11 @@ plot_lists <- function( vars, Pdata, mdata, Mdata, cdata = NULL, Cdata = NULL,
                        y = dt[[ p ]][[ j ]][ xm[ p, j ] : xM[ p, j ] ],
                        col = colors[ p ], lty = lTypes[ p ], lwd = j )
             }
-    
+
       # plot regime transition mark
       if( transMk > 0 )
         lines( x = c( transMk, transMk ), y = dt.lim, lty = 3, col = "black" )
-    
+
       legend( x = "topleft", legend = dt.leg, inset = 0.03, cex = 0.8,
               lty = lTypes, lwd = 2, col = colors )
       if( nVar > 1 )
